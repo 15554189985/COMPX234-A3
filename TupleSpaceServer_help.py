@@ -75,6 +75,14 @@ def handle_client(client_socket):
             # TASK 1: Read the first 3 bytes to get the message size, then read
             # the remaining (size - 3) bytes and decode to a string.
             # Hint: use receive_n(). If nothing arrives, client disconnected — break.
+           size_bytes = receive_n(client_socket, 3)
+            if not size_bytes:
+                break
+            msg_size = int(size_bytes.decode())
+            remaining_bytes = receive_n(client_socket, msg_size - 3)
+            if not remaining_bytes:
+                break
+            message_buffer = remaining_bytes.decode().strip()
 
 
             # Handle the request
@@ -82,6 +90,9 @@ def handle_client(client_socket):
 
             # TASK 2: Build the response string with its size prepended (3 digits + space),
             # then send it. Hint: total size = len(response) + 4. Use sendall().
+            response_len = len(response)
+            send_msg = f"{response_len:03d} {response}"
+            client_socket.sendall(send_msg.encode())
 
     except (socket.error, ValueError):
         pass
@@ -112,6 +123,11 @@ def handle_request(message):
             # TASK 3: READ — look up key in tuple_space.
             # Return "OK (<key>, <value>) read" or "ERR <key> does not exist".
             increment_stat("read_count")
+            if key in tuple_space:
+                return f"OK ({key}, {tuple_space[key]}) read"
+            else:
+                increment_stat("error_count")
+                return f"ERR {key} does not exist"
 
 
         elif op == "G":
@@ -119,6 +135,13 @@ def handle_request(message):
             # Return "OK (<key>, <value>) removed" or "ERR <key> does not exist".
             # Hint: dict.pop(key, None) removes and returns the value, or None if missing.
             increment_stat("get_count")
+            value = tuple_space.pop(key, None)
+            if value is not None:
+                return f"OK ({key}, {value}) removed"
+            else:
+                increment_stat("error_count")
+                return f"ERR {key} does not exist"
+
 
 
         elif op == "P":
@@ -130,6 +153,15 @@ def handle_request(message):
             # Validate: len(value) <= 999 and len(key + " " + value) <= 970.
             # Return "OK (<key>, <value>) added" or "ERR <key> already exists".
             increment_stat("put_count")
+            if len(value) > 999 or len(key + " " + value) > 970:
+                increment_stat("error_count")
+                return "ERR Message too long"
+            if key in tuple_space:
+                increment_stat("error_count")
+                return f"ERR {key} already exists"
+            tuple_space[key] = value
+            return f"OK ({key}, {value}) added"
+
 
 
         else:
