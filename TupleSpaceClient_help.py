@@ -40,12 +40,38 @@ def main():
             # X is "R" for READ and "G" for GET.
             # Hint: for READ/GET, size = 6 + len(key). For PUT, size = 7 + len(key) + len(value).
             # Reject lines with invalid format or key+" "+value > 970 chars.
+            if cmd == "READ" and len(parts) >= 2:
+                key = parts[1]
+                body = f"R {key}"
+                total_len = 3 + 1 + len(body)
+                message = f"{total_len:03d} {body}"
+            elif cmd == "GET" and len(parts) >= 2:
+                key = parts[1]
+                body = f"G {key}"
+                total_len = 3 + 1 + len(body)
+                message = f"{total_len:03d} {body}"
+            elif cmd == "PUT" and len(parts) >= 3:
+                key = parts[1]
+                value = parts[2]
+                if len(key + " " + value) > 970:
+                    print(f"Skip: {line} (too long)")
+                    continue
+                body = f"P {key} {value}"
+                total_len = 3 + 1 + len(body)
+                message = f"{total_len:03d} {body}"
+            else:
+                print(f"Skip: {line} (invalid command)")
+                continue
 
 
             # TASK 3: Send the message to the server, then receive the response.
             # - Send:    sock.sendall(message.encode())
             # - Receive: first read 3 bytes to get the response size (like the server does).
             #            Then read the remaining (size - 3) bytes to get the response body.
+             sock.sendall(message.encode())
+            size_bytes = sock.recv(3)
+            resp_size = int(size_bytes.decode())
+            response_buffer = size_bytes + sock.recv(resp_size - 3)
 
 
             response = response_buffer.decode().strip()
